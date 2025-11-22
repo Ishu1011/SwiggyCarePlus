@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
+from src.dish.dish_router import dish_router
 from src.restaurant.restaurant_router import restaurant_router
 from src.common.logger import get_logger
 from src.common.config import settings
@@ -29,3 +30,4 @@ app = FastAPI(
 app.include_router(health_router, prefix="/api", tags=["health"])
 app.include_router(user_router, prefix="/api/user", tags=["users"])
 app.include_router(restaurant_router, prefix="/api/restaurants", tags=["restaurants"])
+app.include_router(dish_router, prefix="/api/dishes", tags=["dishes"])
