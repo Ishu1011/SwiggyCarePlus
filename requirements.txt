@@ -1,0 +1,13 @@
+fastapi
+uvicorn[standard]
+python-dotenv
+pydantic
+sqlalchemy
+asyncpg
+alembic
+langchain
+sentence-transformers
+python-multipart
+langchain-nvidia-ai-endpoints
+passlib[bcrypt]
+python-jose

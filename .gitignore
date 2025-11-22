@@ -1,0 +1,44 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.pkl
+*.sqlite3
+
+# Virtual environment
+.venv/
+venv/
+
+# Env files
+.env
+.env.local
+.env.*.local
+
+# Logs
+logs/
+*.log
+
+# Bytecode
+.mypy_cache/
+.pytest_cache/
+
+# Editor
+.vscode/
+.idea/
+
+# Cache
+.cache/
+dist/
+build/
+
+# Alembic migrations (optional)
+alembic.ini
+migrations/
+
+# MacOS
+.DS_Store
+
+# Docker
+*.pid
+docker-compose.override.yml
