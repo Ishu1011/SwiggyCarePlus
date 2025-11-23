@@ -11,3 +11,5 @@ python-multipart
 langchain-nvidia-ai-endpoints
 passlib[bcrypt]
 python-jose
+pydantic-settings
+aiokafka
