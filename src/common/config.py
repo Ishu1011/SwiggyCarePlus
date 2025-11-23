@@ -13,6 +13,11 @@ class Settings(BaseSettings):
     LLM_BASE_URL: str = os.getenv("LLM_API_URL", "")
     LLM_API_KEY: str = os.getenv("LLM_API_KEY", "")
     LLM_MODEL_NAME: str = os.getenv("LLM_MODEL_NAME", "gpt-4o-mini") 
+    LLM_BATCH_SIZE: int = int(os.getenv("LLM_BATCH_SIZE", "4"))
+    LLM_BATCH_WAIT: int = int(os.getenv("LLM_BATCH_WAIT", "6"))
+
+    KAFKA_BROKER: str = os.getenv("KAFKA_BROKER", "localhost:9092")
+    KAFKA_DISH_TOPIC: str = os.getenv("KAFKA_DISH_TOPIC", "dishes")
 
 
 settings = Settings()

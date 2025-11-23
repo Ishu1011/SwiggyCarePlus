@@ -58,7 +58,7 @@ class LLMClient:
             - Sauces & bases
             - Region-specific variations
             3. Estimate probability (0.0–1.0) based on how likely each ingredient is used.
-            4. Return STRICT JSON. No explanation or comments.
+            4. Return STRICT JSON. No explanation or comments inside the JSON.
 
             JSON Format:
             {
