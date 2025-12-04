@@ -18,3 +18,7 @@ async def detect_batch(payload: BatchDetectionRequest, db: AsyncSession = Depend
 @detection_router.post("/single", response_model=DishExtractionResult)
 async def detect_single(payload: DishItem, db: AsyncSession = Depends(get_db)):
     return await service.detect_single(payload, db)
+
+@detection_router.post("/test-llm-call")
+async def test_llm_call(prompt: str):
+    await service.testing_llm_call(prompt)

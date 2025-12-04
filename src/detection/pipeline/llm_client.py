@@ -1,4 +1,3 @@
-# src/detection/pipeline/llm_client.py
 import json
 from langchain_nvidia_ai_endpoints import ChatNVIDIA
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -147,5 +146,5 @@ class LLMClient:
     async def _llm_testing_call(self, prompt: str) -> str:
         """Synchronous call for testing purposes only."""
         print(">>>>>>>>>>>>>testing llm call<<<<<<<<<<<<<")
-        response = await self.model.ainvoke("your are culinary expert. Liat all possible ingredients in " + prompt)
+        response = await self.model.ainvoke("your are culinary expert. Liat all possible ingredients in " + str(prompt))
         print(response.content)
