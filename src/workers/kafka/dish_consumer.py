@@ -10,6 +10,7 @@ from src.common.logger import get_logger
 from src.workers.kafka.batcher import DishBatcher
 from src.detection.pipeline.llm_client import LLMClient
 from src.dish_ingredients.dish_ingredients_service import DishIngredientsService
+from src.workers.kafka.allergen_producer import allergen_producer
 
 logger = get_logger(__name__)
 
@@ -42,13 +43,32 @@ class DishConsumer:
 
             for result in results:
                 try:
-                    await self.ing_service.store_ingredients(
-                        dish_id=result["dish_id"],
-                        ingredients=result["ingredients"],
-                        db=db
+                    dish_id = result["dish_id"]
+                    ingredients = result["ingredients"]
+
+                    # 1️⃣ Save to DB
+                    try:
+                        await self.ing_service.store_ingredients(
+                            dish_id=dish_id,
+                            ingredients=ingredients,
+                            db=db
+                        )
+                    except:
+                        logger.exception(f"Failed saving ingredients for dish {dish_id}")
+                    
+                    event = {
+                        "dish_id": dish_id,
+                        "ingredients": ingredients
+                    }
+
+                    await allergen_producer.publish_ingredients_ready(
+                        dish_id=dish_id,
+                        ingredients=ingredients
                     )
+
                 except:
                     logger.exception("Failed saving ingredients")
+                
 
         logger.info("Batch saved successfully")
 

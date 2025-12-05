@@ -13,13 +13,17 @@ from src.dish.dish_router import dish_router
 from src.detection.detection_router import detection_router
 
 from src.db.init_db import init_db
-from src.workers.kafka.consumer import DishConsumer
-from src.workers.kafka.producer import producer as kafka_producer
+from src.workers.kafka.dish_consumer import DishConsumer
+from src.workers.kafka.producer import global_producer as kafka_producer
+from src.workers.kafka.allergen_consumer import AllergenSummaryConsumer
+from src.workers.kafka.canoncial_consumer import CanonicalNormalizeConsumer
+
 
 logger = get_logger(__name__)
 
 consumer = DishConsumer()
-
+canonical_worker = CanonicalNormalizeConsumer()
+allergen_worker = AllergenSummaryConsumer()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -33,10 +37,14 @@ async def lifespan(app: FastAPI):
     except Exception:
         logger.exception("Producer failed to start")
 
-    # Start supervised consumer  
-    # (never silently dies)
+    asyncio.create_task(canonical_worker.start())
+    logger.info("📦 Canonical Normalization Worker started")
+
     task = asyncio.create_task(consumer.start())
-    logger.info("🚀 Kafka Consumer started")
+    logger.info("🚀 Dish Worker started")
+
+    asyncio.create_task(allergen_worker.start())
+    logger.info("🌿 Allergen Summary Worker started")
 
     yield
 
@@ -45,6 +53,8 @@ async def lifespan(app: FastAPI):
     try:
         await consumer.stop()
         logger.info("Consumer stopped")
+        await allergen_worker.stop()
+        logger.info("🛑 Allergen Summary Worker stopped")
     except Exception:
         logger.exception("Error stopping consumer")
 

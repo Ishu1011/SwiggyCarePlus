@@ -1,58 +1,36 @@
 import json
 from aiokafka import AIOKafkaProducer
-from src.common.config import settings
 from src.common.logger import get_logger
+from src.common.config import settings
 
 logger = get_logger(__name__)
 
-
-class DishProducer:
-    """
-    Singleton wrapper for AIOKafkaProducer
-    - start() is idempotent
-    - producer stays active entire app lifecycle
-    - publish_dish() lazily starts producer if needed
-    """
-
+class GlobalProducer:
     def __init__(self):
-        self._producer: AIOKafkaProducer | None = None
-        self._started = False
+        self.producer = None
+        self.started = False
 
     async def start(self):
-        if self._started:
+        if self.started:
             return
-
-        if self._producer is None:
-            self._producer = AIOKafkaProducer(
-                bootstrap_servers=settings.KAFKA_BROKER,
-                linger_ms=5
-            )
-
-        await self._producer.start()
-        self._started = True
-        logger.info("DishProducer connected → %s", settings.KAFKA_BROKER)
+        self.producer = AIOKafkaProducer(
+            bootstrap_servers=settings.KAFKA_BROKER
+        )
+        await self.producer.start()
+        self.started = True
+        logger.info("🌐 Global Kafka Producer started")
 
     async def stop(self):
-        if not self._producer:
-            return
-        try:
-            await self._producer.stop()
-            logger.info("DishProducer stopped")
-        finally:
-            self._producer = None
-            self._started = False
+        if self.producer:
+            await self.producer.stop()
+            logger.info("🌐 Global Kafka Producer stopped")
 
-    async def publish_dish(self, dish: dict):
-        if not self._started:
-            logger.warning("Producer not started; attempting lazy start...")
+    async def send(self, topic: str, payload: dict):
+        if not self.started:
             await self.start()
-
-        await self._producer.send_and_wait(
-            settings.KAFKA_DISH_TOPIC,
-            json.dumps(dish).encode("utf-8"),
+        await self.producer.send_and_wait(
+            topic,
+            json.dumps(payload).encode("utf-8")
         )
-        logger.info("📨 Published dish to Kafka → %s", dish.get("dish_name"))
 
-
-# Export global singleton instance
-producer = DishProducer()
+global_producer = GlobalProducer()

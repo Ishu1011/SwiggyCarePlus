@@ -19,5 +19,11 @@ class Settings(BaseSettings):
     KAFKA_BROKER: str = os.getenv("KAFKA_BROKER", "localhost:9092")
     KAFKA_DISH_TOPIC: str = os.getenv("KAFKA_DISH_TOPIC", "dishes")
 
+    KAFKA_DISH_ING_READY: str = os.getenv("KAFKA_DISH_ING_READY", "dish-ingredients-ready")
+    KAFKA_DISH_ALLERGEN_UPDATED: str = os.getenv("KAFKA_DISH_ALLERGEN_UPDATED", "dish-allergen-updated")
+    KAFKA_CANONICAL_NORMALIZE: str = os.getenv("KAFKA_CANONICAL_NORMALIZE", "normalize-dish-name")
+    NORMALIZE_BATCH_SIZE: int = int(os.getenv("NORMALIZE_BATCH_SIZE", "6"))
+    NORMALIZE_BATCH_WAIT: int = int(os.getenv("NORMALIZE_BATCH_WAIT", "20"))
+
 
 settings = Settings()
