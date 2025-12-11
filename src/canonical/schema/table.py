@@ -10,7 +10,7 @@ class CanonicalDish(Base):
     canonical_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
     canonical_name: Mapped[str] = mapped_column(String(255), nullable=False)
     canonical_slug: Mapped[str] = mapped_column(String(255), nullable=False)
-
+    source_dish_id: Mapped[int] = mapped_column(ForeignKey("dishes.id"), index=True, nullable=True)
 
 class DishCanonicalMap(Base):
     __tablename__ = "dish_canonical_map"

@@ -27,3 +27,7 @@ class DishBatcher:
             batch = self.items[:]
             self.items.clear()
             return batch
+        
+    async def size(self):
+        async with self.lock:
+            return len(self.items)

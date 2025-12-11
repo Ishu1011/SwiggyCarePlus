@@ -1,30 +1,52 @@
+from typing import Optional
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from src.dish.model.dto import DishWithIngredientsOut
+from src.dish_ingredients.schema.table import DishIngredient
 from src.dish.schema.table import Dish
 from sqlalchemy.dialects.postgresql import insert
 from src.canonical.schema.table import DishCanonicalMap
+from sqlalchemy.orm import selectinload
 
 class DishRepository:
-    async def create(self, db: AsyncSession, **kwargs) -> Dish:
-        d = Dish(**kwargs)
-        db.add(d)
-        await db.flush()
+    
+    async def create_many(self, db: AsyncSession, dishes: list[dict]):
+        result = await db.execute(
+            insert(Dish).returning(Dish),
+            dishes
+        )
+        rows = result.fetchall()
         await db.commit()
-        await db.refresh(d)
-        return d
+        return [row[0] for row in rows] 
 
-    async def get_by_id(self, db: AsyncSession, dish_id: int):
-        query = select(Dish).where(Dish.id == dish_id)
+    async def get_by_restaurant(self, db: AsyncSession, restaurant_id: int):
+        query = (
+            select(Dish)
+            .options(selectinload(Dish.allergen_summary))
+            .where(Dish.restaurant_id == restaurant_id)
+        )
+        result = await db.execute(query)
+        return result.scalars().all()
+    
+    async def get(self, db: AsyncSession, dish_id: int):
+        query = (
+            select(Dish)
+            .options(
+                selectinload(Dish.ingredients_rel),
+                selectinload(Dish.allergen_summary)
+            )
+            .where(Dish.id == dish_id)
+        )
+
         result = await db.execute(query)
         return result.scalar_one_or_none()
 
-    async def get_by_restaurant(self, db: AsyncSession, restaurant_id: int):
-        query = select(Dish).where(Dish.restaurant_id == restaurant_id)
-        result = await db.execute(query)
-        return result.scalars().all()
-
-    async def list_all(self, db: AsyncSession, limit: int = 50, offset: int = 0):
-        query = select(Dish).limit(limit).offset(offset)
+    async def list_all(self, db: AsyncSession, limit: int = 50, offset: int = 0, is_veg: Optional[bool] = None):
+        query = select(Dish).options(selectinload(Dish.allergen_summary))
+        if is_veg is not None:
+            query = query.where(Dish.is_veg == is_veg)
+            
+        query = query.limit(limit).offset(offset)
         result = await db.execute(query)
         return result.scalars().all()
     

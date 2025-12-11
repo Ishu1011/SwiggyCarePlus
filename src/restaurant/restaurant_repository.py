@@ -1,15 +1,16 @@
-from sqlalchemy import select
+from sqlalchemy import insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from src.restaurant.schema.table import Restaurant
 
 class RestaurantRepository:
-    async def create(self, db: AsyncSession, **kwargs) -> Restaurant:
-        r = Restaurant(**kwargs)
-        db.add(r)
-        await db.commit()
-        await db.refresh(r)
-        return r
-
+    async def create_many(self, db: AsyncSession, restaurants: list[dict]):
+            await db.execute(
+                insert(Restaurant),
+                restaurants
+            )
+            await db.commit()
+            return {}
+    
     async def get_by_id(self, db: AsyncSession, restaurant_id: int) -> Restaurant | None:
         query = select(Restaurant).where(Restaurant.id == restaurant_id)
         result = await db.execute(query)

@@ -1,18 +1,19 @@
 import asyncio
 import json
 from aiokafka import AIOKafkaConsumer
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.db.session import AsyncSessionLocal
 from src.common.config import settings
 from src.common.logger import get_logger
 
-from src.workers.kafka.batcher import DishBatcher
 from src.detection.pipeline.llm_client import LLMClient
 from src.dish_ingredients.dish_ingredients_service import DishIngredientsService
 from src.workers.kafka.allergen_producer import allergen_producer
+from src.workers.kafka.retry_producer import retry_producer
+from src.workers.kafka.dead_producer import dead_producer
 
 logger = get_logger(__name__)
+
 
 class DishConsumer:
     def __init__(self):
@@ -21,100 +22,95 @@ class DishConsumer:
             bootstrap_servers=settings.KAFKA_BROKER,
             group_id="dish-ingredient-extractor",
             enable_auto_commit=True,
+            heartbeat_interval_ms=300,
+            session_timeout_ms=15000,
+            max_poll_interval_ms=300000,
         )
 
-        self.batcher = DishBatcher()
+        self.queue = asyncio.Queue()
         self.llm = LLMClient()
         self.ing_service = DishIngredientsService()
         self.running = True
 
-    async def safe_process_batch(self, dishes):
-        """Never let LLM failures kill the consumer."""
-        try:
-            await self.process_batch(dishes)
-        except Exception as e:
-            logger.exception("❌ LLM batch failed but consumer continues")
-
-    async def process_batch(self, dishes):
-        logger.info("Processing batch of %d dishes via LLM", len(dishes))
-
-        async with AsyncSessionLocal() as db:
-            results = await self.llm.extract_multiple(dishes)
-
-            for result in results:
-                try:
-                    dish_id = result["dish_id"]
-                    ingredients = result["ingredients"]
-
-                    # 1️⃣ Save to DB
-                    try:
-                        await self.ing_service.store_ingredients(
-                            dish_id=dish_id,
-                            ingredients=ingredients,
-                            db=db
-                        )
-                    except:
-                        logger.exception(f"Failed saving ingredients for dish {dish_id}")
-                    
-                    event = {
-                        "dish_id": dish_id,
-                        "ingredients": ingredients
-                    }
-
-                    await allergen_producer.publish_ingredients_ready(
-                        dish_id=dish_id,
-                        ingredients=ingredients
-                    )
-
-                except:
-                    logger.exception("Failed saving ingredients")
-                
-
-        logger.info("Batch saved successfully")
-
     async def start(self):
-        # Robust retry
-        for attempt in range(15):
-            try:
-                await self.consumer.start()
-                logger.info("Kafka consumer connected ✔")
-                break
-            except Exception as e:
-                logger.warning("Kafka not ready (%s). Retrying...", e)
-                await asyncio.sleep(2)
-        else:
-            logger.error("Could not connect to Kafka")
-            return
+        await self.consumer.start()
+        logger.info("✔ DishConsumer connected to Kafka")
 
-        # Start periodic flush
-        asyncio.create_task(self._periodic_flush())
+        # Background worker for processing batches
+        asyncio.create_task(self.worker_loop())
+        logger.info("🚀 Ingredient Worker started")
 
-        logger.info("Consumer loop running...")
+        # Non-blocking message ingestion
+        async for msg in self.consumer:
+            await self.queue.put(json.loads(msg.value))
+            logger.debug("📥 Queued dish for processing")
 
+    async def worker_loop(self):
+        """Independent worker that processes dishes in batches."""
         while self.running:
-            try:
-                async for msg in self.consumer:
-                    dish = json.loads(msg.value.decode())
-                    batch = await self.batcher.add(dish)
-                    if batch:
-                        asyncio.create_task(self.safe_process_batch(batch))
+            batch = []
 
+            try:
+                # Grab up to 10 dishes or wait for 1 second
+                while len(batch) < 10:
+                    dish = await asyncio.wait_for(self.queue.get(), timeout=1)
+                    batch.append(dish)
+            except asyncio.TimeoutError:
+                pass
+
+            if not batch:
+                continue
+
+            asyncio.create_task(process_dish_batch(batch))
+
+
+async def process_dish_batch(batch):
+    """LLM, DB save, allergen publish, retry handling."""
+    logger.info(f"🧠 Processing batch of {len(batch)} dishes")
+
+    llm = LLMClient()
+    service = DishIngredientsService()
+
+    # ---------- LLM CALL ----------
+    try:
+        llm_results = await llm.extract_multiple(batch)
+    except Exception:
+        logger.exception("❌ LLM batch failure — sending all to retry topic")
+        for dish in batch:
+            await retry_producer.publish_retry(dish)
+        return
+
+    # ---------- PROCESS PER DISH ----------
+    async with AsyncSessionLocal() as db:
+        for result in llm_results:
+            dish_id = result.get("dish_id")
+
+            # LLM failed for this dish
+            if not result.get("ingredients"):
+                logger.warning(f"⚠️ LLM failed dish={dish_id} → sending to retry topic")
+                await retry_producer.publish_retry({"dish_id": dish_id, "payload": result})
+                continue
+
+            # SUCCESS
+            ingredients = result["ingredients"]
+
+            # Save to DB
+            try:
+                await service.store_ingredients(
+                    dish_id=dish_id,
+                    ingredients=ingredients,
+                    db=db
+                )
+                logger.info(f"💾 Saved ingredients for dish={dish_id}")
             except Exception:
-                logger.exception("Consumer crashed — restarting in 2s")
-                await asyncio.sleep(2)
+                logger.exception(f"❌ Failed saving ingredients dish={dish_id}")
+                continue
 
-        logger.info("Exiting consumer loop")
+            # Publish to allergen pipeline
+            await allergen_producer.publish_ingredients_ready(
+                dish_id=dish_id,
+                ingredients=ingredients
+            )
+            logger.info(f"📤 Sent allergen-ready event for dish={dish_id}")
 
-    async def _periodic_flush(self):
-        while self.running:
-            await asyncio.sleep(self.batcher.flush_interval)
-            batch = await self.batcher.flush()
-            if batch:
-                asyncio.create_task(self.safe_process_batch(batch))
-
-    async def stop(self):
-        self.running = False
-        try:
-            await self.consumer.stop()
-        except:
-            pass
+    logger.info("✅ Batch completed")

@@ -8,14 +8,10 @@ logger = get_logger(__name__)
 class RestaurantService:
     def __init__(self):
         self.repo = RestaurantRepository()
-
-    async def create_restaurant(self, payload: RestaurantCreate, db: AsyncSession):
-        logger.info("Creating restaurant: %s", payload.name)
-        existing = await self.repo.get_by_name(db, payload.name)
-        if existing:
-            raise ValueError("Restaurant with this name already exists")
-        data = payload.dict(exclude_unset=True)
-        return await self.repo.create(db, **data)
+    
+    async def create_many_restaurants(self, db, restaurant_list):
+        payload = [rest.model_dump() for rest in restaurant_list]
+        return await self.repo.create_many(db, payload)
 
     async def get_restaurant(self, restaurant_id: int, db: AsyncSession):
         return await self.repo.get_by_id(db, restaurant_id)

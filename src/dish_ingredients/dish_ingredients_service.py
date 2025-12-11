@@ -19,4 +19,8 @@ class DishIngredientsService:
         )
 
     async def get_ingredients_for_dish(self, dish_id: int, db: AsyncSession):
-        return await self.repo.get_by_dish(db, dish_id)
+        row = await self.repo.get_by_dish(db, dish_id)
+        return row or None
+    
+    async def get_ingredients_by_canonical(self, canonical_id: int, db: AsyncSession):
+        return await self.repo.get_by_canonical(db, canonical_id)

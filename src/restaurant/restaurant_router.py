@@ -11,13 +11,10 @@ async def get_db():
     async with AsyncSessionLocal() as session:
         yield session
 
-@restaurant_router.post("/", summary="Create a restaurant", response_model=RestaurantOut)
-async def create_restaurant(payload: RestaurantCreate, db: AsyncSession = Depends(get_db)):
-    try:
-        r = await service.create_restaurant(payload, db)
-        return r
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+@restaurant_router.post("/", summary="Create multiple restaurant")
+async def create_multiple_restaurants(restaurants: list[RestaurantCreate],db: AsyncSession = Depends(get_db)):
+    return await service.create_many_restaurants(db, restaurants)
+
 
 @restaurant_router.get("/", summary="List restaurants", response_model=list[RestaurantOut])
 async def list_restaurants(limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0), db: AsyncSession = Depends(get_db)):
