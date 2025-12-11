@@ -1,0 +1,92 @@
+[
+  {
+    "name": "Spice Garden",
+    "address": "101 MG Road",
+    "city": "Bangalore",
+    "phone": "+91 98450 12001"
+  },
+  {
+    "name": "Bombay Bites",
+    "address": "102 MG Road",
+    "city": "Bangalore",
+    "phone": "+91 98450 12002"
+  },
+  {
+    "name": "Tandoori Treats",
+    "address": "103 MG Road",
+    "city": "Bangalore",
+    "phone": "+91 98450 12003"
+  },
+  {
+    "name": "Curry Palace",
+    "address": "104 MG Road",
+    "city": "Bangalore",
+    "phone": "+91 98450 12004"
+  },
+  {
+    "name": "Southern Spice House",
+    "address": "105 MG Road",
+    "city": "Bangalore",
+    "phone": "+91 98450 12005"
+  },
+  {
+    "name": "Royal Biryani Hub",
+    "address": "106 MG Road",
+    "city": "Bangalore",
+    "phone": "+91 98450 12006"
+  },
+  {
+    "name": "The Dosa Corner",
+    "address": "107 MG Road",
+    "city": "Bangalore",
+    "phone": "+91 98450 12007"
+  },
+  {
+    "name": "Flavours of Punjab",
+    "address": "108 MG Road",
+    "city": "Bangalore",
+    "phone": "+91 98450 12008"
+  },
+  {
+    "name": "Coastal Curry Point",
+    "address": "109 MG Road",
+    "city": "Bangalore",
+    "phone": "+91 98450 12009"
+  },
+  {
+    "name": "Urban Tadka",
+    "address": "110 MG Road",
+    "city": "Bangalore",
+    "phone": "+91 98450 12010"
+  },
+  {
+    "name": "Namma Oota",
+    "address": "111 MG Road",
+    "city": "Bangalore",
+    "phone": "+91 98450 12011"
+  },
+  {
+    "name": "The Shawarma Spot",
+    "address": "112 MG Road",
+    "city": "Bangalore",
+    "phone": "+91 98450 12012"
+  },
+  {
+    "name": "Veggie Delights",
+    "address": "113 MG Road",
+    "city": "Bangalore",
+    "phone": "+91 98450 12013"
+  },
+  {
+    "name": "Grill Masters",
+    "address": "114 MG Road",
+    "city": "Bangalore",
+    "phone": "+91 98450 12014"
+  },
+  {
+    "name": "Cafe Latte Lounge",
+    "address": "115 MG Road",
+    "city": "Bangalore",
+    "phone": "+91 98450 12015"
+  }
+]
