@@ -1,9 +1,10 @@
 from pydantic import BaseModel, EmailStr
+from typing import List
+
 
 class UserCreate(BaseModel):
     email: EmailStr
     password: str
-    full_name: str | None = None
 
 
 class UserLogin(BaseModel):
@@ -14,8 +15,10 @@ class UserLogin(BaseModel):
 class UserOut(BaseModel):
     id: int
     email: EmailStr
-    full_name: str | None
-    is_active: bool
 
     class Config:
         from_attributes = True
+
+
+class UserAllergyUpdate(BaseModel):
+    allergies: List[str]

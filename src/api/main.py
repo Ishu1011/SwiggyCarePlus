@@ -1,7 +1,7 @@
 from contextlib import asynccontextmanager
 import asyncio
-import os
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from src.common.logger import get_logger
 from src.common.config import settings
@@ -11,9 +11,12 @@ from src.user.user_router import user_router
 from src.restaurant.restaurant_router import restaurant_router
 from src.dish.dish_router import dish_router
 from src.detection.detection_router import detection_router
+from src.chatbot.chatbot_router import chat_router
 
 from src.db.init_db import init_db
+
 from src.workers.kafka.dish_consumer import DishConsumer
+from src.workers.kafka.retry_worker import RetryWorker
 from src.workers.kafka.producer import global_producer as kafka_producer
 from src.workers.kafka.allergen_consumer import AllergenSummaryConsumer
 from src.workers.kafka.canoncial_consumer import CanonicalNormalizeConsumer
@@ -21,9 +24,15 @@ from src.workers.kafka.canoncial_consumer import CanonicalNormalizeConsumer
 
 logger = get_logger(__name__)
 
-consumer = DishConsumer()
+# Workers
+dish_consumer = DishConsumer()
+retry_worker = RetryWorker()
 canonical_worker = CanonicalNormalizeConsumer()
 allergen_worker = AllergenSummaryConsumer()
+
+# Background task handles (to cancel on shutdown)
+BACKGROUND_TASKS = []
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -35,38 +44,36 @@ async def lifespan(app: FastAPI):
         await kafka_producer.start()
         logger.info("🔥 Kafka Producer started")
     except Exception:
-        logger.exception("Producer failed to start")
+        logger.exception("❌ Producer failed to start")
 
-    asyncio.create_task(canonical_worker.start())
+    BACKGROUND_TASKS.append(asyncio.create_task(canonical_worker.start()))
     logger.info("📦 Canonical Normalization Worker started")
 
-    task = asyncio.create_task(consumer.start())
-    logger.info("🚀 Dish Worker started")
+    BACKGROUND_TASKS.append(asyncio.create_task(dish_consumer.start()))
+    logger.info("🚀 Dish Consumer Worker started")
 
-    asyncio.create_task(allergen_worker.start())
+    BACKGROUND_TASKS.append(asyncio.create_task(retry_worker.start()))
+    logger.info("♻ Retry Worker started")
+
+    BACKGROUND_TASKS.append(asyncio.create_task(allergen_worker.start()))
     logger.info("🌿 Allergen Summary Worker started")
 
     yield
 
-    logger.info("App shutting down…")
+    logger.info("🔻 Application shutting down…")
 
-    try:
-        await consumer.stop()
-        logger.info("Consumer stopped")
-        await allergen_worker.stop()
-        logger.info("🛑 Allergen Summary Worker stopped")
-    except Exception:
-        logger.exception("Error stopping consumer")
+    for task in BACKGROUND_TASKS:
+        task.cancel()
+
+    logger.info("🛑 Background workers cancelled")
 
     try:
         await kafka_producer.stop()
         logger.info("🛑 Kafka Producer stopped")
     except Exception:
-        logger.exception("Error stopping producer")
+        logger.exception("❌ Error stopping Kafka producer")
 
-    # ensure consumer task is fully cancelled
-    task.cancel()
-    logger.info("🛑 Kafka Consumer stopped")
+    logger.info("🔻 Shutdown complete")
 
 
 app = FastAPI(
@@ -75,8 +82,41 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:8080",
+        "http://192.168.1.6:8080/",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+original_openapi = app.openapi
+
+def custom_openapi():
+    if app.openapi_schema:
+        return app.openapi_schema
+
+    schema = original_openapi()
+    schema["components"]["securitySchemes"] = {
+        "BearerAuth": {
+            "type": "http",
+            "scheme": "bearer",
+            "bearerFormat": "JWT"
+        }
+    }
+
+    app.openapi_schema = schema
+    return app.openapi_schema
+
+
 app.include_router(health_router, prefix="/api", tags=["health"])
 app.include_router(user_router, prefix="/api/user", tags=["users"])
 app.include_router(restaurant_router, prefix="/api/restaurants", tags=["restaurants"])
 app.include_router(dish_router, prefix="/api/dishes", tags=["dishes"])
 app.include_router(detection_router, prefix="/api/detection", tags=["detection"])
+app.include_router(chat_router, prefix="/api/chatbot", tags=["chatbot"])
+custom_openapi()

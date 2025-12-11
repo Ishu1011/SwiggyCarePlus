@@ -1,35 +1,46 @@
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.ext.asyncio import AsyncSession
-from src.db.session import AsyncSessionLocal
-from src.user.model.dto import UserCreate, UserLogin, UserOut
+
 from src.user.user_service import UserService
+from src.user.model.dto import UserCreate, UserLogin, UserAllergyUpdate
+from src.authentication.auth import get_current_user, get_db
+
 
 user_router = APIRouter()
 service = UserService()
 
-async def get_db():
-    async with AsyncSessionLocal() as session:
-        yield session
-
-@user_router.post("/register", summary="Register a new user", response_model=UserOut)
-async def register_user(payload: UserCreate, db: AsyncSession = Depends(get_db)):
+@user_router.post("/signup")
+async def signup(payload: UserCreate, db: AsyncSession = Depends(get_db)):
     try:
-        user = await service.register(payload, db)
-        return user
+        user_request, token = await service.signup(db, payload)
+        return {"id": user_request.id, "email": user_request.email, "token": token}
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(400, str(e))
 
-@user_router.post("/login", summary="Authenticate a user", response_model=UserOut)
-async def login_user(payload: UserLogin, db: AsyncSession = Depends(get_db)):
+
+@user_router.post("/login")
+async def login(payload: UserLogin, db: AsyncSession = Depends(get_db)):
     try:
-        user = await service.login(payload, db)
-        return user
+        u, token = await service.login(db, payload)
+        return {"id": u.id, "email": u.email, "token": token}
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(401, str(e))
 
-@user_router.get("/{user_id}", summary="Get user by ID", response_model=UserOut)
-async def get_user(user_id: int, db: AsyncSession = Depends(get_db)):
-    user = await service.repo.get_by_id(db, user_id)
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found")
-    return user
+
+@user_router.post("/allergies", openapi_extra={"security": [{"BearerAuth": []}]})
+async def set_allergies(
+    payload: UserAllergyUpdate,
+    user=Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    await service.update_allergies(db, user.id, payload)
+    return {"status": "updated"}
+
+
+@user_router.get("/allergies", openapi_extra={"security": [{"BearerAuth": []}]})
+async def get_allergies(
+    user=Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    return {"allergies": await service.get_allergies(db, user.id)}

@@ -1,37 +1,39 @@
 from passlib.context import CryptContext
 from sqlalchemy.ext.asyncio import AsyncSession
-from src.common.logger import get_logger
-from src.user.user_repository import UserRepository
-from src.user.model.dto import UserCreate, UserLogin
 
-logger = get_logger(__name__)
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+from src.user.user_repository import UserRepository
+from src.user.model.dto import UserCreate, UserLogin, UserAllergyUpdate
+from src.authentication.jwt import create_access_token
+
+
+pwd = CryptContext(schemes=["bcrypt"], deprecated="auto")
+
 
 class UserService:
     def __init__(self):
         self.repo = UserRepository()
 
-    def hash_password(self, password: str) -> str:
-        return pwd_context.hash(password)
+    async def signup(self, db: AsyncSession, payload: UserCreate):
+        exists = await self.repo.get_by_email(db, payload.email)
+        if exists:
+            raise ValueError("Email already exists")
 
-    def verify_password(self, plain: str, hashed: str) -> bool:
-        return pwd_context.verify(plain, hashed)
+        hashed = pwd.hash(payload.password)
+        u = await self.repo.create(db, payload.email, hashed)
+        token = create_access_token({"sub": str(u.id)})
+        return u, token
 
-    async def register(self, payload: UserCreate, db: AsyncSession):
-        logger.info("Processing user registration for %s", payload.email)
+    async def login(self, db: AsyncSession, payload: UserLogin):
+        u = await self.repo.get_by_email(db, payload.email)
+        if not u or not pwd.verify(payload.password, u.password_hash):
+            raise ValueError("Invalid credentials")
 
-        existing = await self.repo.get_by_email(db, payload.email)
-        if existing:
-            raise ValueError("Email already registered")
+        token = create_access_token({"sub": str(u.id)})
+        return u, token
 
-        hashed_pw = self.hash_password(payload.password)
-        return await self.repo.create(db, payload.email, hashed_pw, payload.full_name)
+    async def update_allergies(self, db: AsyncSession, user_id: int, payload: UserAllergyUpdate):
+        await self.repo.set_allergies(db, user_id, payload.allergies)
 
-    async def login(self, payload: UserLogin, db: AsyncSession):
-        logger.info("Processing user login for %s", payload.email)
-
-        user = await self.repo.get_by_email(db, payload.email)
-        if not user or not self.verify_password(payload.password, user.hashed_password):
-            raise ValueError("Invalid email or password")
-
-        return user
+    async def get_allergies(self, db: AsyncSession, user_id: int):
+        rows = await self.repo.list_allergies(db, user_id)
+        return [r.allergen for r in rows]
