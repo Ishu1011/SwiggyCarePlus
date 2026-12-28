@@ -39,6 +39,14 @@ class NormalizationLLM:
 
         except Exception as e:
             logger.error("Normalization failed (%s)", type(e).__name__)
+            # Classify the provider error without writing credentials or response bodies to logs.
+            message = str(e).lower()
+            for marker, label in [("401", "authentication (401)"), ("403", "permission (403)"), ("404", "model or endpoint not found (404)"), ("429", "rate limit (429)"), ("402", "billing or quota (402)"), ("unauthorized", "unauthorized"), ("invalid api key", "invalid API key"), ("timeout", "timeout"), ("connection", "connection failure"), ("model", "model-related error")]:
+                if marker in message:
+                    logger.error("Normalization failure category: %s", label)
+                    break
+            else:
+                logger.error("Normalization provider error could not be classified")
             status = getattr(e, "status_code", None)
             if status is not None:
                 logger.error("Normalization provider HTTP status: %s", status)
