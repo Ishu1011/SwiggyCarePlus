@@ -1,3 +1,4 @@
+from src.workers.kafka.security import kafka_options
 import asyncio
 import json
 from aiokafka import AIOKafkaConsumer
@@ -19,7 +20,7 @@ class DishConsumer:
     def __init__(self):
         self.consumer = AIOKafkaConsumer(
             settings.KAFKA_DISH_TOPIC,
-            bootstrap_servers=settings.KAFKA_BROKER,
+            **kafka_options(),
             group_id="dish-ingredient-extractor",
             enable_auto_commit=True,
             heartbeat_interval_ms=300,

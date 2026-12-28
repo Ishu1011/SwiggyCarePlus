@@ -1,3 +1,4 @@
+from src.workers.kafka.security import kafka_options
 import asyncio
 import json
 from aiokafka import AIOKafkaConsumer
@@ -21,7 +22,7 @@ class CanonicalNormalizeConsumer:
         self.consumer = AIOKafkaConsumer(
             settings.KAFKA_CANONICAL_NORMALIZE,
             group_id="canonical-normalize-worker",
-            bootstrap_servers=settings.KAFKA_BROKER,
+            **kafka_options(),
             enable_auto_commit=True,
         )
 

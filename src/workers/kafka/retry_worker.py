@@ -1,3 +1,4 @@
+from src.workers.kafka.security import kafka_options
 import json
 import asyncio
 from aiokafka import AIOKafkaConsumer
@@ -18,7 +19,7 @@ class RetryWorker:
     def __init__(self):
         self.consumer = AIOKafkaConsumer(
             settings.KAFKA_DISH_RETRY_TOPIC,
-            bootstrap_servers=settings.KAFKA_BROKER,
+            **kafka_options(),
             group_id="dish-ingredient-retry",
             enable_auto_commit=True
         )

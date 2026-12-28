@@ -1,3 +1,4 @@
+from src.authentication.admin import require_admin
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from src.db.session import AsyncSessionLocal
@@ -11,7 +12,7 @@ async def get_db():
     async with AsyncSessionLocal() as session:
         yield session
 
-@restaurant_router.post("/", summary="Create multiple restaurant")
+@restaurant_router.post("/", summary="Create multiple restaurant", dependencies=[Depends(require_admin)])
 async def create_multiple_restaurants(restaurants: list[RestaurantCreate],db: AsyncSession = Depends(get_db)):
     return await service.create_many_restaurants(db, restaurants)
 

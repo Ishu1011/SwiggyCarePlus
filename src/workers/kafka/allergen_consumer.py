@@ -1,3 +1,4 @@
+from src.workers.kafka.security import kafka_options
 import json
 import asyncio
 from aiokafka import AIOKafkaConsumer, AIOKafkaProducer
@@ -22,13 +23,13 @@ class AllergenSummaryConsumer:
     def __init__(self):
         self.consumer = AIOKafkaConsumer(
             settings.KAFKA_DISH_ING_READY,     
-            bootstrap_servers=settings.KAFKA_BROKER,
+            **kafka_options(),
             group_id="allergen-summary-worker",
             enable_auto_commit=True
         )
 
         self.producer = AIOKafkaProducer(
-            bootstrap_servers=settings.KAFKA_BROKER
+            **kafka_options()
         )
 
         self.service = AllergenService()

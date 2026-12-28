@@ -6,10 +6,13 @@ sqlalchemy
 asyncpg
 alembic
 langchain
-sentence-transformers
 python-multipart
 langchain-nvidia-ai-endpoints
 passlib[bcrypt]
+bcrypt<5
 python-jose
 pydantic-settings
 aiokafka
+email-validator
+aiosqlite
+sqlglot==30.41.0

@@ -1,3 +1,4 @@
+from src.workers.kafka.security import kafka_options
 import json
 from aiokafka import AIOKafkaProducer
 from src.common.logger import get_logger
@@ -14,7 +15,7 @@ class GlobalProducer:
         if self.started:
             return
         self.producer = AIOKafkaProducer(
-            bootstrap_servers=settings.KAFKA_BROKER
+            **kafka_options()
         )
         await self.producer.start()
         self.started = True

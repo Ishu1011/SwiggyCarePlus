@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
 import asyncio
+import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -25,10 +26,7 @@ from src.workers.kafka.canoncial_consumer import CanonicalNormalizeConsumer
 logger = get_logger(__name__)
 
 # Workers
-dish_consumer = DishConsumer()
-retry_worker = RetryWorker()
-canonical_worker = CanonicalNormalizeConsumer()
-allergen_worker = AllergenSummaryConsumer()
+
 
 # Background task handles (to cancel on shutdown)
 BACKGROUND_TASKS = []
@@ -38,7 +36,13 @@ BACKGROUND_TASKS = []
 async def lifespan(app: FastAPI):
     logger.info("Application starting (ENV=%s)", settings.ENV)
 
+    if settings.ENV != "development" and settings.JWT_SECRET_KEY == "your-secret-key":
+        raise RuntimeError("Configure a unique JWT_SECRET_KEY before deployment")
     await init_db()
+    dish_consumer = DishConsumer()
+    retry_worker = RetryWorker()
+    canonical_worker = CanonicalNormalizeConsumer()
+    allergen_worker = AllergenSummaryConsumer()
 
     try:
         await kafka_producer.start()
@@ -84,10 +88,7 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:8080",
-        "http://192.168.1.6:8080/",
-    ],
+    allow_origins=[origin.strip().rstrip("/") for origin in os.getenv("CORS_ORIGINS", "http://localhost:8080").split(",") if origin.strip()],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
