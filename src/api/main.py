@@ -62,6 +62,10 @@ async def lifespan(app: FastAPI):
     BACKGROUND_TASKS.append(asyncio.create_task(allergen_worker.start()))
     logger.info("🌿 Allergen Summary Worker started")
 
+    if os.getenv("SEED_DEMO_ALLERGENS") == "1":
+        from src.db.seed_demo_allergens import enqueue_demo_allergens
+        BACKGROUND_TASKS.append(asyncio.create_task(enqueue_demo_allergens(canonical_worker)))
+
     yield
 
     logger.info("🔻 Application shutting down…")
