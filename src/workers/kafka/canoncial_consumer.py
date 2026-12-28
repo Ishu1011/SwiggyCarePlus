@@ -65,7 +65,11 @@ class CanonicalNormalizeConsumer:
             return
 
         raw_names = [item["raw_name"] for item in batch]
-        normalized_list = await self.llm.normalize_batch(raw_names)
+        try:
+            normalized_list = await self.llm.normalize_batch(raw_names)
+        except Exception:
+            logger.error("Normalization failed for %s dishes; results remain unprocessed", len(batch))
+            return
 
         async with AsyncSessionLocal() as db:
             for item, normalized in zip(batch, normalized_list):

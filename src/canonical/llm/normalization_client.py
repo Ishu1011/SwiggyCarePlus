@@ -24,7 +24,7 @@ class NormalizationLLM:
             res = await self.model.ainvoke(messages)
             raw = res.content or ""
 
-            logger.error("NORMALIZATION RAW:\n%s", raw)
+            logger.info("Normalization response received (%s chars)", len(raw))
 
             if raw.strip() == "":
                 raise ValueError("LLM returned empty normalization response")
@@ -32,10 +32,16 @@ class NormalizationLLM:
             cleaned = self._strip_json_fences(raw)
             data = json.loads(cleaned)
 
-            return data["normalized"]
+            normalized = data["normalized"]
+            if len(normalized) != len(names) or not all(isinstance(x, str) and x.strip() for x in normalized):
+                raise ValueError("Unexpected normalization response shape")
+            return normalized
 
         except Exception as e:
-            logger.error("Normalization JSON parsing failed.\nRaw:\n%s", raw)
+            logger.error("Normalization failed (%s)", type(e).__name__)
+            status = getattr(e, "status_code", None)
+            if status is not None:
+                logger.error("Normalization provider HTTP status: %s", status)
             raise
 
     def _strip_json_fences(self, text: str) -> str:
