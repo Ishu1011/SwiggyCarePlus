@@ -2,7 +2,7 @@ fastapi
 uvicorn[standard]
 python-dotenv
 pydantic
-sqlalchemy
+sqlalchemy[asyncio]
 asyncpg
 alembic
 langchain
