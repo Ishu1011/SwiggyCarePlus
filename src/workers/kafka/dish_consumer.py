@@ -53,7 +53,7 @@ class DishConsumer:
 
             try:
                 # Grab up to 10 dishes or wait for 1 second
-                while len(batch) < 10:
+                while len(batch) < settings.LLM_BATCH_SIZE:
                     dish = await asyncio.wait_for(self.queue.get(), timeout=1)
                     batch.append(dish)
             except asyncio.TimeoutError:
@@ -62,7 +62,7 @@ class DishConsumer:
             if not batch:
                 continue
 
-            asyncio.create_task(process_dish_batch(batch))
+            await process_dish_batch(batch)
 
 
 async def process_dish_batch(batch):

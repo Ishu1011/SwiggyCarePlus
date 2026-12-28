@@ -66,7 +66,19 @@ class CanonicalNormalizeConsumer:
 
         raw_names = [item["raw_name"] for item in batch]
         try:
-            normalized_list = await self.llm.normalize_batch(raw_names)
+            # Known raw names already have a canonical mapping; do not call the model again.
+            unique_names = list(dict.fromkeys(raw_names))
+            normalized_by_name = {}
+            async with AsyncSessionLocal() as lookup_db:
+                for name in unique_names:
+                    raw_hash = await self.service.compute_raw_hash(name)
+                    if await self.service.repo.get_mapping_by_raw_hash(lookup_db, raw_hash):
+                        normalized_by_name[name] = name
+            missing_names = [name for name in unique_names if name not in normalized_by_name]
+            if missing_names:
+                normalized = await self.llm.normalize_batch(missing_names)
+                normalized_by_name.update(zip(missing_names, normalized))
+            normalized_list = [normalized_by_name[name] for name in raw_names]
         except Exception:
             logger.error("Normalization failed for %s dishes; results remain unprocessed", len(batch))
             return

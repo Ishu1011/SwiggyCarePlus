@@ -64,7 +64,7 @@ async def lifespan(app: FastAPI):
 
     if os.getenv("SEED_DEMO_ALLERGENS") == "1":
         from src.db.seed_demo_allergens import enqueue_demo_allergens
-        BACKGROUND_TASKS.append(asyncio.create_task(enqueue_demo_allergens(canonical_worker)))
+        BACKGROUND_TASKS.append(asyncio.create_task(enqueue_demo_allergens(canonical_worker, dish_consumer, allergen_worker)))
 
     yield
 
