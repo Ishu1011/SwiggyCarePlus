@@ -12,6 +12,8 @@ class LLMClient:
             model=settings.LLM_MODEL_NAME,
             base_url=settings.LLM_BASE_URL,
             api_key=settings.LLM_API_KEY,
+            max_tokens=4096,
+            model_kwargs={"chat_template_kwargs": {"enable_thinking": False}} if "nemotron-3.5" in settings.LLM_MODEL_NAME.lower() else {},
         )
 
     async def extract_multiple(self, dishes: list[dict]) -> list[dict]:
@@ -24,21 +26,24 @@ class LLMClient:
         try:
             response = await self.model.ainvoke(prompt)
 
-            logger.error("DEBUG: Full LLM response object: %s", response)
+            logger.info("Ingredient model response received")
 
             raw = response.content if hasattr(response, "content") else None
 
-            logger.error("DEBUG: Raw content: %s", raw)
+            logger.info("Ingredient response length: %s", len(raw or ""))
 
             if not raw or raw.strip() == "":
                 raise ValueError("LLM returned empty response")
 
+            raw = raw.strip()
+            if raw.startswith("```"):
+                raw = raw.split("\n", 1)[-1].rsplit("```", 1)[0].strip()
             data = json.loads(raw)
             return data["results"]
 
         except Exception as e:
-            logger.error("ERROR: Parsing failed.\nRaw LLM Output:\n%s", raw)
-            raise ValueError(f"LLM invalid JSON. Raw reply: {raw}") from e
+            logger.error("Ingredient extraction failed (%s)", type(e).__name__)
+            raise ValueError("Ingredient model returned invalid or unavailable JSON") from e
 
 
    

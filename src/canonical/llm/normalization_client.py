@@ -13,6 +13,8 @@ class NormalizationLLM:
             model=settings.LLM_MODEL_NAME,
             base_url=settings.LLM_BASE_URL,
             api_key=settings.LLM_API_KEY,
+            max_tokens=1024,
+            model_kwargs={"chat_template_kwargs": {"enable_thinking": False}} if "nemotron-3.5" in settings.LLM_MODEL_NAME.lower() else {},
             temperature=0.0
         )
 

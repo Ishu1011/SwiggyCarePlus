@@ -16,6 +16,8 @@ class ChatbotService:
             model=settings.LLM_MODEL_NAME,
             base_url=settings.LLM_BASE_URL,
             api_key=settings.LLM_API_KEY,
+            max_tokens=2048,
+            model_kwargs={"chat_template_kwargs": {"enable_thinking": False}} if "nemotron-3.5" in settings.LLM_MODEL_NAME.lower() else {},
         )
         self.repo = ChatbotRepository()
 
@@ -36,12 +38,14 @@ class ChatbotService:
 
             raw = response.content if hasattr(response, "content") else None
 
-            logger.error("DEBUG LLM raw: %s", raw)
+            logger.info("Chatbot response length: %s", len(raw or ""))
 
             if not raw or raw.strip() == "":
                 raise ValueError("LLM returned empty response")
             
-            safe_raw = raw.replace("\n", " ").replace("\r", " ")
+            safe_raw = raw.strip()
+            if safe_raw.startswith("```"):
+                safe_raw = safe_raw.split("\n", 1)[-1].rsplit("```", 1)[0].strip()
             data = json.loads(safe_raw)
             
             llm_dto = ChatbotLLMResponseDTO(**data)
@@ -53,7 +57,7 @@ class ChatbotService:
                 )
 
         except Exception as e:
-            logger.error("Failed to parse LLM output.\nRaw:\n%s", raw)
+            logger.error("Chatbot model request failed (%s)", type(e).__name__)
             raise
 
         # Execute SQL
